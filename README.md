@@ -29,6 +29,14 @@ Needs **Python 3.8 or newer** (Ubuntu, Debian, RHEL 9 and RHEL 10 have it). Noth
 curl -fsSL https://s0sta.com/cli/install.sh | sudo sh
 ```
 
+If curl says `TLS connect error` (some networks drop the big TLS hello of OpenSSL 3.5 and newer), add `--curves X25519`:
+
+```sh
+curl --curves X25519 -fsSL https://s0sta.com/cli/install.sh | sudo sh
+```
+
+The install script and `s0sta update` try again this way by themselves.
+
 **Server without internet** — download the file on a computer with internet, then copy it:
 
 ```sh

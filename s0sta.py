@@ -28,7 +28,7 @@ import unicodedata
 import zipfile
 from html.parser import HTMLParser
 
-CODE_VERSION = "1.0.0"
+CODE_VERSION = "1.0.1"
 SITE = os.environ.get("S0STA_SITE", "https://s0sta.com").rstrip("/")
 
 # --------------------------------------------------------------------------------------------------
@@ -1037,14 +1037,32 @@ def self_path():
     return here if zipfile.is_zipfile(here) else None
 
 
-def cmd_update(force=False):
+def _open(url, timeout):
+    """urlopen with a second try for networks that drop a big TLS hello.
+
+    OpenSSL 3.5+ sends a post-quantum key share (about 1.5 KB). Some servers and firewalls close the connection
+    without an answer ("unexpected eof"). The second try offers only X25519 (a small hello), like curl --curves X25519.
+    """
+    import ssl
     import urllib.request
+    try:
+        return urllib.request.urlopen(url, timeout=timeout)
+    except Exception as first:
+        try:
+            ctx = ssl.create_default_context()
+            ctx.set_ecdh_curve("X25519")
+        except Exception:
+            raise first
+        return urllib.request.urlopen(url, timeout=timeout, context=ctx)
+
+
+def cmd_update(force=False):
     me = self_path()
     if not me:
         print("This copy is not the one-file program (s0sta.pyz). Download it from " + SITE + "/cli/")
         return 1
     try:
-        with urllib.request.urlopen(SITE + "/cli/version.json", timeout=20) as r:
+        with _open(SITE + "/cli/version.json", 20) as r:
             info = json.loads(r.read().decode("utf-8"))
     except Exception as e:
         print("No connection to " + SITE + " (" + str(e) + "). Without internet: copy the new s0sta file to this server (scp).")
@@ -1061,7 +1079,7 @@ def cmd_update(force=False):
     fd, tmp = tempfile.mkstemp(prefix=".s0sta-", dir=folder)
     try:
         h = hashlib.sha256()
-        with os.fdopen(fd, "wb") as f, urllib.request.urlopen(SITE + info.get("url", "/cli/s0sta"), timeout=120) as r:
+        with os.fdopen(fd, "wb") as f, _open(SITE + info.get("url", "/cli/s0sta"), 120) as r:
             while True:
                 b = r.read(65536)
                 if not b:
